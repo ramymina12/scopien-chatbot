@@ -2,6 +2,7 @@ export type Message = {
   id: string;
   type: 'human' | 'ai' | 'error';
   content: string;
+  html?: string;
   timestamp: string;
 };
 

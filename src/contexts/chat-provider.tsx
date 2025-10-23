@@ -272,10 +272,29 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
       const responseData = await response.json();
       let aiContent = '';
+      let aiHtml = '';
+      
+      // Handle array response format
       if (Array.isArray(responseData) && responseData.length > 0) {
-        aiContent = responseData[0].output;
+        const output = responseData[0].output;
+        if (typeof output === 'string') {
+          // Legacy format - just text
+          aiContent = output;
+        } else if (output && typeof output === 'object') {
+          // New format - object with text/html properties
+          aiContent = output.text || '';
+          aiHtml = output.html || '';
+        }
       } else if (responseData && responseData.output) {
-        aiContent = responseData.output;
+        const output = responseData.output;
+        if (typeof output === 'string') {
+          // Legacy format - just text
+          aiContent = output;
+        } else if (output && typeof output === 'object') {
+          // New format - object with text/html properties
+          aiContent = output.text || '';
+          aiHtml = output.html || '';
+        }
       } else {
         throw new Error('Invalid API response format');
       }
@@ -284,6 +303,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         id: `msg_${new Date().getTime() + 1}`,
         type: 'ai',
         content: aiContent,
+        html: aiHtml || undefined,
         timestamp: new Date().toISOString(),
       };
       

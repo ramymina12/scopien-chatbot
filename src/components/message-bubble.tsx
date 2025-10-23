@@ -38,9 +38,27 @@ export default function MessageBubble({ message, user }: MessageBubbleProps) {
 
   const renderContent = () => {
     if (message.type === 'ai') {
+      // Handle new schema with separate text and html
+      if (message.html) {
+        return (
+          <div className="space-y-3">
+            {message.content && (
+              <div>
+                <MarkdownRenderer content={message.content} />
+              </div>
+            )}
+            <div>
+              <ActionableResponse htmlContent={message.html} />
+            </div>
+          </div>
+        );
+      }
+      
+      // Legacy HTML detection in content
       if (isHtml(message.content)) {
         return <ActionableResponse htmlContent={message.content} />;
       }
+      
       return <MarkdownRenderer content={message.content} />;
     }
     return <p className="text-sm whitespace-pre-wrap">{message.content}</p>;

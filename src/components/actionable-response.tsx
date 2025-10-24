@@ -17,7 +17,7 @@ export function ActionableResponse({
     readySelector,
 }: ActionableResponseProps) {
     const [h2p, setH2p] = useState<typeof html2pdf | null>(null);
-    const [iframeSrc, setIframeSrc] = useState(null);
+    const [iframeSrc, setIframeSrc] = useState<string | undefined>(undefined);
     const [isDomReady, setIsDomReady] = useState(false);
     const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -77,7 +77,7 @@ export function ActionableResponse({
             type: "text/html",
         });
         const url = URL.createObjectURL(blob);
-        setIframeSrc(url);
+    setIframeSrc(url);
         setIsDomReady(false);
         return () => URL.revokeObjectURL(url);
     }, [htmlContent]);
@@ -135,7 +135,7 @@ export function ActionableResponse({
             <iframe
                 key={htmlContent.length}
                 ref={iframeRef}
-                src={iframeSrc}
+                src={iframeSrc || undefined}
                 className="w-full h-[600px] border rounded-md bg-white"
                 title="HTML Content"
                 // allow-scripts + allow-same-origin lets your code run and keeps it accessible to the parent

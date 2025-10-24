@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from './ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
@@ -11,7 +11,8 @@ import {
   Trash2, 
   Menu, 
   X, 
-  LogOut
+  LogOut,
+  Edit,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { signOut } from 'firebase/auth';
@@ -31,13 +32,70 @@ interface ChatLayoutProps {
 export default function ChatLayout({ children, user }: ChatLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const { sessions, activeSessionId, selectSession, createNewSession, deleteSession } = useChat();
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? localStorage.getItem('scopieSidebarWidth') : null;
+      return raw ? Number(raw) : 256; // default w-64 (16rem = 256px)
+    } catch {
+      return 256;
+    }
+  });
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isLargeScreen, setIsLargeScreen] = useState<boolean>(typeof window !== 'undefined' ? window.innerWidth >= 1024 : false);
+  const { sessions, activeSessionId, selectSession, createNewSession, deleteSession, renameSession, startRenameSession } = useChat();
   const { isAdmin } = useAdmin();
   const router = useRouter();
 
   const sortedSessions = Object.values(sessions).sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
+
+  // Update isLargeScreen on resize
+  useEffect(() => {
+    const onResize = () => setIsLargeScreen(window.innerWidth >= 1024);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Persist width when it changes
+  useEffect(() => {
+    try {
+      localStorage.setItem('scopieSidebarWidth', String(sidebarWidth));
+    } catch {
+      // ignore
+    }
+  }, [sidebarWidth]);
+
+  const startDrag = useCallback((clientX: number) => {
+    dragRef.current = { startX: clientX, startWidth: sidebarWidth };
+    setIsDragging(true);
+    const onMove = (e: MouseEvent) => {
+      if (!dragRef.current) return;
+      const delta = e.clientX - dragRef.current.startX;
+      const newWidth = Math.max(160, Math.min(600, Math.round(dragRef.current.startWidth + delta)));
+      setSidebarWidth(newWidth);
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      setIsDragging(false);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [sidebarWidth]);
+
+  const onMouseDownResizer = (e: React.MouseEvent) => {
+    e.preventDefault();
+    startDrag(e.clientX);
+  };
+
+  const onTouchStartResizer = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    if (!t) return;
+    startDrag(t.clientX);
+  };
 
   const handleSignOut = async () => {
     try {
@@ -94,28 +152,45 @@ export default function ChatLayout({ children, user }: ChatLayoutProps) {
                 <div className="px-4 space-y-1">
                   {sortedSessions.map((session) => (
                     <div key={session.id} className="group/item relative">
-                      <Button
-                        variant={session.id === activeSessionId ? 'secondary' : 'ghost'}
-                        className={cn(
-                          'w-full justify-start',
-                          session.id === activeSessionId && 'bg-primary/10 text-primary'
-                        )}
-                        onClick={() => selectSession(session.id)}
-                      >
-                        <MessageSquare className="mr-3 h-4 w-4" />
-                        <span className="truncate">{session.title}</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 opacity-0 group-hover/item:opacity-100 hover:bg-destructive/10 hover:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteSession(session.id);
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center justify-between w-full">
+                        <Button
+                          variant={session.id === activeSessionId ? 'secondary' : 'ghost'}
+                          className={cn(
+                            'w-full justify-start',
+                            session.id === activeSessionId && 'bg-primary/10 text-primary'
+                          )}
+                          onClick={() => selectSession(session.id)}
+                        >
+                          <MessageSquare className="mr-3 h-4 w-4" />
+                          <span className="truncate">{session.title}</span>
+                        </Button>
+                          <div className="flex items-center gap-1 ml-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 w-7"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startRenameSession(session.id);
+                              }}
+                              aria-label={`Edit ${session.title}`}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteSession(session.id);
+                              }}
+                              aria-label={`Delete ${session.title}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -152,11 +227,13 @@ export default function ChatLayout({ children, user }: ChatLayoutProps) {
       </div>
 
       {/* Desktop sidebar */}
-      <div className={cn(
-        "hidden lg:fixed lg:inset-y-0 lg:z-50 lg:flex lg:flex-col transition-all duration-300",
-        sidebarCollapsed ? "lg:w-16" : "lg:w-64"
-      )}>
-        <div className="flex h-full flex-col bg-card border-r">
+      <div
+        className={cn(
+          "hidden lg:fixed lg:inset-y-0 lg:z-50 lg:flex lg:flex-col transition-all duration-300"
+        )}
+        style={{ width: sidebarCollapsed ? 64 : sidebarWidth }}
+      >
+        <div className="flex h-full flex-col bg-card border-r" style={{ width: '100%' }}>
           <div className="flex h-16 items-center justify-between px-4">
             <div className="flex items-center gap-2">
               <div className="p-2 rounded-lg bg-primary/10">
@@ -197,31 +274,48 @@ export default function ChatLayout({ children, user }: ChatLayoutProps) {
               <div className="px-4 space-y-1">
                 {sortedSessions.map((session) => (
                   <div key={session.id} className="group/item relative">
-                    <Button
-                      variant={session.id === activeSessionId ? 'secondary' : 'ghost'}
-                      className={cn(
-                        'w-full justify-start',
-                        session.id === activeSessionId && 'bg-primary/10 text-primary',
-                        sidebarCollapsed && "justify-center px-2"
-                      )}
-                      onClick={() => selectSession(session.id)}
-                    >
-                      <MessageSquare className={cn("h-4 w-4", !sidebarCollapsed && "mr-3")} />
-                      {!sidebarCollapsed && <span className="truncate">{session.title}</span>}
-                    </Button>
-                    {!sidebarCollapsed && (
+                    <div className="flex items-center justify-between w-full">
                       <Button
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 opacity-0 group-hover/item:opacity-100 hover:bg-destructive/10 hover:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteSession(session.id);
-                        }}
+                        variant={session.id === activeSessionId ? 'secondary' : 'ghost'}
+                        className={cn(
+                          'w-full justify-start',
+                          session.id === activeSessionId && 'bg-primary/10 text-primary',
+                          sidebarCollapsed && "justify-center px-2"
+                        )}
+                        onClick={() => selectSession(session.id)}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <MessageSquare className={cn("h-4 w-4", !sidebarCollapsed && "mr-3")} />
+                        {!sidebarCollapsed && <span className="truncate">{session.title}</span>}
                       </Button>
-                    )}
+                      {!sidebarCollapsed && (
+                        <div className="flex items-center gap-1 ml-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 w-7"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                startRenameSession(session.id);
+                              }}
+                            aria-label={`Edit ${session.title}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteSession(session.id);
+                            }}
+                            aria-label={`Delete ${session.title}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -262,6 +356,28 @@ export default function ChatLayout({ children, user }: ChatLayoutProps) {
           </div>
         </div>
       </div>
+
+      {/* Resizer handle (desktop only) */}
+      {isLargeScreen && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          onMouseDown={onMouseDownResizer}
+          onTouchStart={onTouchStartResizer}
+          className={cn('hidden lg:block bg-transparent z-40')}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: `${sidebarCollapsed ? 64 : sidebarWidth - 4}px`,
+            height: '100vh',
+            width: 8,
+            cursor: 'col-resize',
+            // allow clicking even when transparent
+          }}
+        >
+          <div style={{ width: '100%', height: '100%' }} />
+        </div>
+      )}
 
       {/* Main content */}
       <div className={cn(

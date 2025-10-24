@@ -14,7 +14,7 @@ import { Avatar, AvatarFallback } from './ui/avatar';
 import { Bot } from 'lucide-react';
 
 export default function ChatArea() {
-  const { activeSession, sendMessage, isSendingMessage } = useChat();
+  const { activeSession, sendMessage, isSendingMessage, renamingSessionId, startRenameSession, cancelRenameSession, confirmRenameSession } = useChat();
   const { user } = useAuth();
   const scrollViewportRef = useRef<HTMLDivElement>(null);
 
@@ -56,7 +56,14 @@ export default function ChatArea() {
       </main>
       <footer className="shrink-0 border-t bg-card p-4 shadow-sm">
         <div className="mx-auto max-w-4xl">
-          <MessageInput onSendMessage={sendMessage} isLoading={isSendingMessage} />
+          <MessageInput
+            onSendMessage={sendMessage}
+            isLoading={isSendingMessage}
+            renamingSessionId={renamingSessionId}
+            renameInitialTitle={activeSession?.title || null}
+            onConfirmRename={confirmRenameSession}
+            onCancelRename={cancelRenameSession}
+          />
         </div>
       </footer>
     </div>

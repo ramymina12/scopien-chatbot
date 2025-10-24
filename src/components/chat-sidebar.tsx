@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Sidebar,
   SidebarHeader,
@@ -16,13 +17,14 @@ import type { User } from 'firebase/auth';
 import { useChat } from '@/contexts/chat-provider';
 import { ScrollArea } from './ui/scroll-area';
 import { useAdmin } from '@/hooks/use-admin';
+import { Edit } from 'lucide-react';
 
 interface ChatSidebarProps {
   user: User;
 }
 
 export default function ChatSidebar({ user }: ChatSidebarProps) {
-  const { sessions, activeSessionId, selectSession, createNewSession, deleteSession } = useChat();
+  const { sessions, activeSessionId, selectSession, createNewSession, deleteSession, renameSession, startRenameSession } = useChat();
   const { isAdmin } = useAdmin();
 
   const sortedSessions = Object.values(sessions).sort(
@@ -62,26 +64,45 @@ export default function ChatSidebar({ user }: ChatSidebarProps) {
           <SidebarMenu className="px-2">
             {sortedSessions.map((session) => (
               <SidebarMenuItem key={session.id} className="group/item">
-                <SidebarMenuButton
-                  isActive={session.id === activeSessionId}
-                  onClick={() => selectSession(session.id)}
-                  className="truncate"
-                  tooltip={{ children: session.title, side: 'right' }}
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  <span className="truncate">{session.title}</span>
-                </SidebarMenuButton>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 opacity-0 group-hover/item:opacity-100 group-data-[collapsible=icon]:hidden hover:bg-destructive/10 hover:text-destructive"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteSession(session.id);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                <div className="flex items-center justify-between w-full">
+                  <SidebarMenuButton
+                    isActive={session.id === activeSessionId}
+                    onClick={() => selectSession(session.id)}
+                    className="truncate flex-1 text-left"
+                    tooltip={{ children: session.title, side: 'right' }}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                      <span className="truncate ml-2">{session.title}</span>
+                  </SidebarMenuButton>
+
+                  <div className="flex items-center gap-1 ml-2">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startRenameSession(session.id);
+                      }}
+                      aria-label={`Edit ${session.title}`}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteSession(session.id);
+                      }}
+                      aria-label={`Delete ${session.title}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
               </SidebarMenuItem>
             ))}
           </SidebarMenu>

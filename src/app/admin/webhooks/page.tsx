@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { AdminLayout } from '@/components/admin-layout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,7 @@ export default function WebhooksPage() {
   const [testingGlobal, setTestingGlobal] = useState<'chat' | 'history' | null>(null);
   const [savingGlobal, setSavingGlobal] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     loadData();

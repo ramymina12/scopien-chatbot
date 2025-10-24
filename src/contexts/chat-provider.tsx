@@ -16,6 +16,12 @@ interface ChatContextType {
   selectSession: (sessionId: string | null) => void;
   createNewSession: () => void;
   deleteSession: (sessionId: string) => void;
+  renameSession: (sessionId: string, newTitle: string) => void;
+  // Rename-mode helpers
+  renamingSessionId: string | null;
+  startRenameSession: (sessionId: string) => void;
+  cancelRenameSession: () => void;
+  confirmRenameSession: (newTitle: string) => void;
   sendMessage: (message: string) => Promise<void>;
 }
 
@@ -170,6 +176,41 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       };
     });
   }, []);
+
+  const renameSession = useCallback((sessionId: string, newTitle: string) => {
+    if (!sessionId) return;
+    setState(prevState => {
+      const session = prevState.sessions[sessionId];
+      if (!session) return prevState;
+      return {
+        ...prevState,
+        sessions: {
+          ...prevState.sessions,
+          [sessionId]: { ...session, title: newTitle }
+        }
+      };
+    });
+  }, []);
+
+  // Rename mode state: when non-null, MessageInput will be used to enter a new title
+  const [renamingSessionId, setRenamingSessionId] = useState<string | null>(null);
+
+  const startRenameSession = useCallback((sessionId: string) => {
+    console.log('[ChatProvider] startRenameSession', sessionId);
+    setRenamingSessionId(sessionId);
+    // also make sure the session is selected so user sees context
+    setState(prev => ({ ...prev, activeSessionId: sessionId }));
+  }, []);
+
+  const cancelRenameSession = useCallback(() => {
+    setRenamingSessionId(null);
+  }, []);
+
+  const confirmRenameSession = useCallback((newTitle: string) => {
+    if (!renamingSessionId) return;
+    renameSession(renamingSessionId, newTitle);
+    setRenamingSessionId(null);
+  }, [renamingSessionId, renameSession]);
 
   const sendMessage = async (messageContent: string) => {
     if (!messageContent.trim()) return;
@@ -367,6 +408,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         selectSession,
         createNewSession,
         deleteSession,
+        renameSession,
+        renamingSessionId,
+        startRenameSession,
+        cancelRenameSession,
+        confirmRenameSession,
         sendMessage,
       }}
     >

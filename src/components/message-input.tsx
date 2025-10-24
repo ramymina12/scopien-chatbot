@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Textarea } from './ui/textarea';
 import { Button } from './ui/button';
 import { Send, CornerDownLeft } from 'lucide-react';
@@ -9,13 +9,29 @@ import { Spinner } from './spinner';
 interface MessageInputProps {
   onSendMessage: (message: string) => void;
   isLoading: boolean;
+  // Optional rename mode props
+  renamingSessionId?: string | null;
+  renameInitialTitle?: string | null;
+  onConfirmRename?: (newTitle: string) => void;
+  onCancelRename?: () => void;
 }
 
-export default function MessageInput({ onSendMessage, isLoading }: MessageInputProps) {
+export default function MessageInput({ onSendMessage, isLoading, renamingSessionId, renameInitialTitle, onConfirmRename, onCancelRename }: MessageInputProps) {
   const [message, setMessage] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (renamingSessionId) {
+      // Confirm rename instead of sending a chat
+      const title = message.trim();
+      if (title && onConfirmRename) {
+        onConfirmRename(title);
+      }
+      setMessage('');
+      return;
+    }
+
     if (message.trim()) {
       onSendMessage(message);
       setMessage('');
@@ -27,15 +43,32 @@ export default function MessageInput({ onSendMessage, isLoading }: MessageInputP
       e.preventDefault();
       handleSubmit(e as any);
     }
+    // Allow escape to cancel rename mode
+    if (e.key === 'Escape') {
+      if (renamingSessionId && onCancelRename) {
+        onCancelRename();
+        setMessage('');
+      }
+    }
   };
+
+  // When rename mode starts, populate the textarea and focus
+  useEffect(() => {
+    if (renamingSessionId) {
+      setMessage(renameInitialTitle || '');
+      // focus after tick
+      setTimeout(() => textareaRef.current?.focus(), 0);
+    }
+  }, [renamingSessionId, renameInitialTitle]);
 
   return (
     <form onSubmit={handleSubmit} className="relative">
       <Textarea
+        ref={textareaRef}
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Type your message here..."
+        placeholder={renamingSessionId ? 'Rename chat — press Enter to save, Esc to cancel' : 'Type your message here...'}
         className="pr-24 min-h-[60px] resize-none bg-background border-input shadow-sm focus-visible:ring-1"
         disabled={isLoading}
       />

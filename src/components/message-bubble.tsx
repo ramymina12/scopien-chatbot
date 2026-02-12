@@ -38,9 +38,27 @@ export default function MessageBubble({ message, user }: MessageBubbleProps) {
 
   const renderContent = () => {
     if (message.type === 'ai') {
+      // Handle new schema with separate text and html
+      if (message.html) {
+        return (
+          <div className="space-y-3">
+            {message.content && (
+              <div>
+                <MarkdownRenderer content={message.content} />
+              </div>
+            )}
+            <div>
+              <ActionableResponse htmlContent={message.html} />
+            </div>
+          </div>
+        );
+      }
+      
+      // Legacy HTML detection in content
       if (isHtml(message.content)) {
         return <ActionableResponse htmlContent={message.content} />;
       }
+      
       return <MarkdownRenderer content={message.content} />;
     }
     return <p className="text-sm whitespace-pre-wrap">{message.content}</p>;
@@ -55,9 +73,9 @@ export default function MessageBubble({ message, user }: MessageBubbleProps) {
         )}>
         <div
           className={cn(
-            'max-w-4xl rounded-lg p-3 w-full',
-            isUser ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground',
-            isError && 'bg-destructive/10 border border-destructive/50 text-destructive-foreground w-full'
+            'max-w-4xl rounded-lg p-4 w-full border shadow-sm',
+            isUser ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-card-foreground border-border',
+            isError && 'bg-destructive/10 border-destructive text-destructive-foreground w-full'
           )}
         >
           {isError && (
@@ -67,7 +85,7 @@ export default function MessageBubble({ message, user }: MessageBubbleProps) {
           )}
           {renderContent()}
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground px-1">
           {format(new Date(message.timestamp), 'h:mm a')}
         </span>
       </div>
